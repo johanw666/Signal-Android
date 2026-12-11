@@ -33,7 +33,7 @@ val staticIps = Properties().apply { file("static-ips.properties").reader().use 
 staticIps.stringPropertyNames().forEach { rootProject.extra[it] = staticIps.getProperty(it) }
 
 val canonicalVersionCode = 1793
-val canonicalVersionName = "8.39.1.0-JW"
+val canonicalVersionName = "8.39.1.1-JW"
 val currentHotfixVersion = 0
 val maxHotfixVersions = 100
 
@@ -776,7 +776,7 @@ dependencies {
   implementation(project(":feature:media-overview"))
   implementation(project(":feature:registration"))
 
-  implementation("net.lingala.zip4j:zip4j:2.11.6") // JW: added
+  implementation("net.lingala.zip4j:zip4j:2.12.0") // JW: added
   implementation(libs.androidx.fragment.ktx)
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.window.window)

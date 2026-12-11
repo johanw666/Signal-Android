@@ -78,7 +78,8 @@ sealed interface ChatsSettingsEvents {
 
   // JW: added
   data object ChatBackupClicked : ChatsSettingsEvents
-  data class setChatBackupsLocationApi30(val uri: Uri) : ChatsSettingsEvents
+  data class SetChatBackupsLocationApi30(val uri: Uri) : ChatsSettingsEvents
+  data class BackupDirectoryChanged(val uri: Uri, val displayName: String) : ChatsSettingsEvents
   data class SetChatBackupLocationChanged(val enabled: Boolean) : ChatsSettingsEvents
   data class SetChatBackupZipfile(val enabled: Boolean) : ChatsSettingsEvents
   data class SetChatBackupZipfilePlain(val enabled: Boolean) : ChatsSettingsEvents

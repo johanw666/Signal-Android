@@ -26,7 +26,7 @@ data class ChatsSettingsState(
   ,
   val legacyLocalBackupEnabled: Boolean,
   val chatBackupsLocation: Boolean,
-  val chatBackupsLocationApi30: String,
+  val chatBackupsLocationApi30: String = "",
   val chatBackupZipfile: Boolean,
   val chatBackupZipfilePlain: Boolean,
   val keepViewOnceMessages: Boolean,

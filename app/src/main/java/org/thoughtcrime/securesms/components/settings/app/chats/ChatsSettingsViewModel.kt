@@ -102,7 +102,8 @@ class ChatsSettingsViewModel(
       ChatsSettingsEvents.NavigateBackClicked -> parentEventEmitter.navigateBack()
       ChatsSettingsEvents.ChatFoldersClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.ChatFoldersRoute.ChatFolders)
       // JW: added
-      is ChatsSettingsEvents.SetChatBackupLocationChanged -> _state.update { it.copy(chatBackupsLocationApi30 = event.toString() ?: "") } // ChatsSettingsRepository.setChatBackupsLocationApi30(event) }
+      is ChatsSettingsEvents.SetChatBackupLocationChanged -> _state.update { it.copy(chatBackupsLocation = event.enabled)}
+      is ChatsSettingsEvents.BackupDirectoryChanged -> { _state.update { it.copy(chatBackupsLocationApi30 = event.displayName) }; ChatsSettingsRepository.SetChatBackupsLocationApi30(event.uri) }
       is ChatsSettingsEvents.ChatBackupClicked -> parentEventEmitter.openSection(AppSettingsRoute.BackupsRoute.Backups())
       is ChatsSettingsEvents.SetChatBackupsLocationApi30 -> _actions.send(ChatsSettingsAction.LaunchChatBackupsLocationApi30)
       is ChatsSettingsEvents.SetChatBackupZipfile -> setChatBackupZipfile(event.enabled)

@@ -41,11 +41,12 @@ object ChatsSettingsRepository {
     TextSecurePreferences.setBackupLocationChanged(AppDependencies.application, true) // Used in BackupUtil.getAllBackupsNewestFirst()
   }
 
-  fun isChatBackupLocationApi30(): String = UriUtils.getFullPathFromTreeUri(AppDependencies.application, SignalStore.settings.signalBackupDirectory)
-
-  fun setChatBackupsLocationApi30(uri: Uri) {
-    SignalStore.settings.signalBackupDirectory = uri
+  fun SetChatBackupsLocationApi30(uri: Uri) {
+    SignalStore.backup.newLocalBackupsDirectory = uri.toString()
+    SignalStore.backup.newLocalBackupsDirectoryName = UriUtils.getFullPathFromTreeUri(AppDependencies.application,uri)
   }
+
+  fun isChatBackupLocationApi30(): String = SignalStore.backup.newLocalBackupsDirectoryName ?: ""
 
   fun isChatBackupZipfile(): Boolean = SignalStore.misc.rawBackupInZipfile
 
