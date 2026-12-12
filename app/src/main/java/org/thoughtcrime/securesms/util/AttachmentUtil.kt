@@ -8,7 +8,6 @@ import org.signal.core.util.bytes
 import org.signal.core.util.kibiBytes
 import org.signal.core.util.logging.Log
 import org.signal.core.util.mebiBytes
-import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.attachments.Attachment
 import org.thoughtcrime.securesms.attachments.Cdn
 import org.thoughtcrime.securesms.attachments.DatabaseAttachment
@@ -67,7 +66,7 @@ object AttachmentUtil {
 
     val ciphertextSize: ByteSize = AttachmentCipherStreamUtil.getCiphertextLength(PaddingInputStream.getPaddedSize(attachment.size)).bytes
 
-    if (ciphertextSize > MAX_AUTO_DOWNLOAD_SIZE && !(isAutoDownloadLargeFilesEnabled() && isDocument(attachment))) {
+    if (ciphertextSize > MAX_AUTO_DOWNLOAD_SIZE && !(SignalStore.settings.autoDownloadLargeFiles && isDocument(attachment))) {
       Log.w(TAG, "Not auto downloading. Attachment ciphertext size $ciphertextSize exceeds max auto download size $MAX_AUTO_DOWNLOAD_SIZE and it is not a document allowed by the autodownload large file setting.")
       return false
     }
@@ -81,7 +80,7 @@ object AttachmentUtil {
   @JvmStatic
   @MainThread
   fun isDocumentAutoDownloadBlockedBySize(context: Context, attachment: DatabaseAttachment, message: MessageRecord, threadRecipient: Recipient): Boolean {
-    if (!RemoteConfig.internalUser || SignalStore.settings.autoDownloadLargeFiles || !isDocument(attachment)) {
+    if (SignalStore.settings.autoDownloadLargeFiles || !isDocument(attachment)) {
       return false
     }
 
@@ -91,10 +90,6 @@ object AttachmentUtil {
 
     val ciphertextSize: ByteSize = AttachmentCipherStreamUtil.getCiphertextLength(PaddingInputStream.getPaddedSize(attachment.size)).bytes
     return ciphertextSize > MAX_AUTO_DOWNLOAD_SIZE && isAllowedByMediaSettings(context, attachment, ciphertextSize)
-  }
-
-  private fun isAutoDownloadLargeFilesEnabled(): Boolean {
-    return RemoteConfig.internalUser && SignalStore.settings.autoDownloadLargeFiles
   }
 
   private fun isAllowedByMediaSettings(context: Context, attachment: Attachment, ciphertextSize: ByteSize): Boolean {
@@ -132,16 +127,26 @@ object AttachmentUtil {
     val attachmentId = attachment.attachmentId
     val mmsId = attachment.mmsId
     val attachmentCount = attachments.getAttachmentsForMessage(mmsId).size
+    var deletedMessageRecord: MessageRecord? = null // JW
 
     if (attachmentCount <= 1) {
-      val deletedMessageRecord = messages.getMessageRecordOrNull(mmsId)
-      messages.deleteMessage(mmsId)
-      return deletedMessageRecord
+      // JW: changed
+      deletedMessageRecord = messages.getMessageRecordOrNull(mmsId)
+
+      if (!SignalStore.misc.deleteMediaOnly) {
+        messages.deleteMessage(mmsId)
+        return deletedMessageRecord
+      } else {
+        messages.deleteAttachmentsOnly(mmsId)
+        deletedMessageRecord = null // JW: don't propagate this delete to linked devices here
+        return null
+      }
+    } else {
+      attachments.deleteAttachment(attachmentId)
+      enqueueAttachmentDelete(messages.getMessageRecordOrNull(mmsId), attachment)
     }
 
-    attachments.deleteAttachment(attachmentId)
-    enqueueAttachmentDelete(messages.getMessageRecordOrNull(mmsId), attachment)
-    return null
+    return deletedMessageRecord
   }
 
   /**
@@ -165,11 +170,17 @@ object AttachmentUtil {
 
         // If it's the only attachment, just delete the message
         if (attachmentCount <= 1) {
-          val deletedMessageRecord = messages.getMessageRecordOrNull(mmsId)
-          if (deletedMessageRecord != null) {
-            messages.deleteMessage(mmsId, deletedMessageRecord.threadId, notify = false, updateThread = false)
-            touchedThreadIds += deletedMessageRecord.threadId
-            deletedMessageRecords += deletedMessageRecord
+          var deletedMessageRecord = messages.getMessageRecordOrNull(mmsId)
+          // JW: changed
+          if (!SignalStore.misc.deleteMediaOnly) {        
+            if (deletedMessageRecord != null) {
+              messages.deleteMessage(mmsId, deletedMessageRecord.threadId, notify = false, updateThread = false)
+              touchedThreadIds += deletedMessageRecord.threadId
+              deletedMessageRecords += deletedMessageRecord
+            }
+          } else {
+            messages.deleteAttachmentsOnly(mmsId)
+            deletedMessageRecord = null // JW: don't propagate this delete to linked devices here
           }
         } else {
           attachments.deleteAttachment(attachment.attachmentId)

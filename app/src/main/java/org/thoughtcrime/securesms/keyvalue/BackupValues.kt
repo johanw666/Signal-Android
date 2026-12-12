@@ -134,6 +134,9 @@ class BackupValues(store: KeyValueStore, context: Context) : SignalStoreValues(s
     private const val KEY_LOCAL_RESTORE_DIRECTORY_ERROR = "backup.local_restore_directory_error"
 
     private const val KEY_UPLOAD_BANNER_VISIBLE = "backup.upload_banner_visible"
+    
+    // Used for changing the backup directory
+    private const val KEY_NEW_LOCAL_BACKUPS_DIRECTORY_NAME = "backup.new_local_backups_directory_name"
 
     private val cachedCdnCredentialsExpiresIn: Duration = 12.hours
 
@@ -621,6 +624,9 @@ class BackupValues(store: KeyValueStore, context: Context) : SignalStoreValues(s
   private val newLocalBackupsDirectoryValue = stringValue(KEY_NEW_LOCAL_BACKUPS_DIRECTORY, null as String?)
   var newLocalBackupsDirectory: String? by newLocalBackupsDirectoryValue
   val newLocalBackupsDirectoryFlow: Flow<String?> by lazy { newLocalBackupsDirectoryValue.toFlow() }
+  // JW: added
+  private val newLocalBackupsDirectoryNameValue = stringValue(KEY_NEW_LOCAL_BACKUPS_DIRECTORY_NAME, null as String?)
+  var newLocalBackupsDirectoryName: String? by newLocalBackupsDirectoryNameValue
 
   /**
    * The timestamp of the last successful new local backup.
