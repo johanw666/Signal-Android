@@ -30,6 +30,18 @@ import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.SignalPreviewWrapper
 import org.signal.core.ui.compose.Snackbars
 import org.signal.core.ui.compose.Texts
+// JW: added
+import android.app.Activity
+import android.os.Build
+import android.content.Intent
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 
 @VisibleForTesting
 object ChatsSettingsTestTags {
@@ -68,6 +80,48 @@ fun ChatsSettingsScreen(
       }
     }
   )
+  // JW: added, implementation thanks to Ocedinsal (https://github.com/ocedinsal)
+  val context = LocalContext.current
+  val backupDirLauncher =
+    rememberLauncherForActivityResult(
+      object : ActivityResultContract<Unit, Uri?>() {
+        override fun createIntent(
+          context: Context,
+          input: Unit
+        ) = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+          addFlags(
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+          )
+          val current = state.chatBackupsLocationUri
+          if (current != null && Build.VERSION.SDK_INT >= 26) {
+            putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(current))
+          }
+        }
+
+        override fun parseResult(
+          resultCode: Int,
+          intent: Intent?
+        ) = if (resultCode == Activity.RESULT_OK)
+          intent?.data else null
+      }
+    ) { uri ->
+      uri?.let {
+        val name = try {
+          DocumentFile.fromTreeUri(context, it)?.name ?: ""
+        } catch (_: Exception) { "" }
+        try {
+          context.contentResolver.takePersistableUriPermission(
+            it,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+          )
+        } catch (_: SecurityException) {}
+        onEvent(
+          ChatsSettingsEvents.BackupDirectoryChanged(it, name)
+        )
+      }
+    }
 
   Scaffolds.Settings(
     title = stringResource(R.string.preferences_chats__chats),
@@ -91,6 +145,17 @@ fun ChatsSettingsScreen(
           enabled = state.isRegisteredAndUpToDate(),
           checked = state.generateLinkPreviews,
           onCheckChanged = { onEvent(ChatsSettingsEvents.GenerateLinkPreviewsChanged(it)) }
+        )
+      }
+
+      // JW: added
+      item {
+        Rows.ToggleRow(
+          text = stringResource(R.string.preferences_chats__send_link_preview_images),
+          label = stringResource(R.string.preferences_chats__send_link_preview_images_summary),
+          enabled = state.isRegisteredAndUpToDate(),
+          checked = state.generateLinkPreviewImages,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.SetGenerateLinkPreviewImages(it)) }
         )
       }
 
@@ -217,6 +282,142 @@ fun ChatsSettingsScreen(
           onCheckChanged = { onEvent(ChatsSettingsEvents.EnterKeySendsChanged(it)) }
         )
       }
+
+      // JW: added ------------------------------------------------------------
+      item {
+        Dividers.Default()
+      }
+
+      item {
+        Texts.SectionHeader(stringResource(R.string.preferences_chats__backups))
+      }
+
+      item {
+        Rows.TextRow(
+          text = stringResource(R.string.preferences_chats__chat_backups),
+          label = stringResource(if (state.localBackupsEnabled || state.legacyLocalBackupEnabled) R.string.arrays__enabled else R.string.arrays__disabled),
+          enabled = true,
+          //onClick = { onEvent(ChatsSettingsEvents.ChatBackupClicked) } // causes a crash
+        )
+      }
+
+      if (Build.VERSION.SDK_INT < 30) {
+        item {
+          Rows.ToggleRow(
+            text = stringResource(R.string.preferences_chats__chat_backups_removable),
+            label = stringResource(R.string.preferences_chats__backup_chats_to_removable_storage),
+            checked = state.chatBackupsLocation,
+            onCheckChanged = { onEvent(ChatsSettingsEvents.SetChatBackupLocationChanged(it)) }
+          )
+        }
+      } else {
+          item {
+            Rows.TextRow(
+              text = stringResource(R.string.preferences_chats__chat_backups_location_tap_to_change),
+              label = if (state.chatBackupsLocationApi30 == "") stringResource(R.string.preferences_storage__none) else state.chatBackupsLocationApi30,
+              onClick = { backupDirLauncher.launch(Unit) }
+            )
+          }
+      }
+
+      item {
+        Rows.ToggleRow(
+          text = stringResource(R.string.preferences_chats__chat_backups_zipfile),
+          label = stringResource(R.string.preferences_chats__backup_chats_to_encrypted_zipfile),
+          checked = state.chatBackupZipfile,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.SetChatBackupZipfile(it)) }
+        )
+      }
+
+      item {
+        Rows.ToggleRow(
+          text = stringResource(R.string.preferences_chats__chat_backups_zipfile_plain),
+          label = stringResource(R.string.preferences_chats__backup_chats_to_encrypted_zipfile_plain),
+          checked = state.chatBackupZipfilePlain,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.SetChatBackupZipfilePlain(it)) }
+        )
+      }
+
+      item {
+        Dividers.Default()
+      }
+      
+      item {
+        Texts.SectionHeader(stringResource(R.string.preferences_chats__control_message_deletion))
+      }
+
+      item {
+        Rows.ToggleRow(
+          text = stringResource(R.string.preferences_chats__chat_keep_view_once_messages),
+          label = stringResource(R.string.preferences_chats__keep_view_once_messages_summary),
+          checked = state.keepViewOnceMessages,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.SetKeepViewOnceMessages(it)) }
+        )
+      }
+
+      item {
+        Rows.ToggleRow(
+          text = stringResource(R.string.preferences_chats__chat_ignore_remote_delete),
+          label = stringResource(R.string.preferences_chats__chat_ignore_remote_delete_summary),
+          checked = state.ignoreRemoteDelete,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.SetIgnoreRemoteDelete(it)) }
+        )
+      }
+
+      item {
+        Rows.ToggleRow(
+          text = stringResource(R.string.preferences_chats__chat_ignore_admin_delete),
+          label = stringResource(R.string.preferences_chats__chat_ignore_admin_delete_summary),
+          checked = state.ignoreAdminDelete,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.SetIgnoreAdminDelete(it)) }
+        )
+      }
+
+      item {
+        Rows.ToggleRow(
+          text = stringResource(R.string.preferences_chats__delete_media_only),
+          label = stringResource(R.string.preferences_chats__delete_media_only_summary),
+          checked = state.deleteMediaOnly,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.SetDeleteMediaOnly(it)) }
+        )
+      }
+
+      item {
+        Dividers.Default()
+      }
+      
+      item {
+        Texts.SectionHeader(stringResource(R.string.preferences_chats__group_control))
+      }
+
+      item {
+        Rows.RadioListRow(
+          text = stringResource(R.string.preferences_chats__who_can_add_you_to_groups),
+          labels = stringArrayResource(R.array.pref_group_add_entries),
+          values = stringArrayResource(R.array.pref_group_add_values),
+          selectedValue = state.whoCanAddYouToGroups,
+          onSelected = { onEvent(ChatsSettingsEvents.SetWhoCanAddYouToGroups(it)) }
+        )
+      }
+
+      item {
+        Dividers.Default()
+      }
+      
+      item {
+        Texts.SectionHeader(stringResource(R.string.preferences_chats__google_map_type))
+      }
+
+      item {
+        Rows.RadioListRow(
+          text = stringResource(R.string.preferences__map_type),
+          labels = stringArrayResource(R.array.pref_map_type_entries),
+          values = stringArrayResource(R.array.pref_map_type_values),
+          selectedValue = state.googleMapType,
+          onSelected = { onEvent(ChatsSettingsEvents.SetGoogleMapType(it)) }
+        )
+      }
+     // ----------------------------------------------------------------------
     }
   }
 
@@ -250,4 +451,18 @@ internal val chatsSettingsPreviewState = ChatsSettingsState(
   clientDeprecated = false,
   isPlaintextExportEnabled = true,
   plaintextExportProgress = BackupCreationProgress.Idle
+  // JW: added
+  ,
+  legacyLocalBackupEnabled = false,
+  chatBackupsLocation = false,
+  chatBackupsLocationApi30 = "Disabled",
+  chatBackupZipfile = false,
+  chatBackupZipfilePlain = false,
+  keepViewOnceMessages = false,
+  ignoreRemoteDelete = false,
+  ignoreAdminDelete = false,
+  deleteMediaOnly = false,
+  googleMapType = "normal",
+  whoCanAddYouToGroups = "nonblocked",
+  generateLinkPreviewImages = true
 )
