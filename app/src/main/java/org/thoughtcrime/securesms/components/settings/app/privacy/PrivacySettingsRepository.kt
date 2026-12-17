@@ -29,6 +29,21 @@ object PrivacySettingsRepository {
     }
   }
 
+  // JW: added
+  fun isProtectionMethodPassphrase(): Boolean = SignalStore.misc.protectionMethodPassphrase
+
+  // JW: added
+  suspend fun setProtectionMethodPassphrase(enabled: Boolean) {
+    SignalStore.misc.protectionMethodPassphrase = enabled
+    // After a togggle, we disable both passphrase and Android keylock.
+    // Remove the passphrase if there is one set
+    disableObsoletePassphrase()
+    // Disable the Android lock
+    SignalStore.settings.passphraseDisabled = true
+    SignalStore.settings.screenLockEnabled = false
+    //sharedPreferences.edit().putBoolean("pref_enable_passphrase_temporary", false).apply()
+  }
+
   fun isHiddenContactsAvailable(): Boolean = RemoteConfig.contactDelete
 
   suspend fun getHiddenCount(): Int {
@@ -101,6 +116,11 @@ object PrivacySettingsRepository {
       intent.action = KeyCachingService.DISABLE_ACTION
       application.startService(intent)
     }
+  }
+
+  // JW: added
+  fun enableObsoletePassphrase() {
+    SignalStore.settings.passphraseDisabled = false
   }
 
   fun isObsoletePassphraseTimeoutEnabled(): Boolean = SignalStore.settings.passphraseTimeoutEnabled
