@@ -54,6 +54,11 @@ public class AttachmentSecretProvider {
     return attachmentSecret;
   }
 
+  // JW: added to be called from EncryptedBackupExporter
+  public synchronized AttachmentSecret createAttachmentSecretFromString(String encoded) {
+    return AttachmentSecret.fromString(encoded);
+  }
+
   private AttachmentSecret getUnencryptedAttachmentSecret(@NonNull Context context, @NonNull String unencryptedSecret)
   {
     AttachmentSecret attachmentSecret = AttachmentSecret.fromString(unencryptedSecret);
